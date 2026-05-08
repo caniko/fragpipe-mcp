@@ -29,3 +29,16 @@ checkout or Nix flake app.
 Packaged builds put the pinned `fragpipe` binary on `PATH`. Use
 `fragpipe_bin` when a project needs to test a local or alternate fragpipe
 build.
+
+## Codex Plugin
+
+The repository also contains a Codex plugin manifest at
+`.codex-plugin/plugin.json`, an MCP server config at `.mcp.json`, and fix-loop
+skills under `skills/`. The plugin MCP command runs the packaged flake app:
+
+```json
+{
+  "command": "nix",
+  "args": ["run", "git+ssh://git@codeberg.org/caniko/fragpipe-mcp.git"]
+}
+```
