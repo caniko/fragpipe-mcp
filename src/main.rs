@@ -1,5 +1,5 @@
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Output, Stdio};
 use std::time::{Duration, Instant};
 
 use rmcp::{
@@ -58,7 +58,7 @@ impl FragpipeMcp {
             cmd.process_group(0);
         }
 
-        let mut child = cmd.spawn().map_err(|error| {
+        let child = cmd.spawn().map_err(|error| {
             ErrorData::internal_error(
                 format!(
                     "failed to spawn fragpipe binary `{}` in {}: {error}",
@@ -68,6 +68,7 @@ impl FragpipeMcp {
                 None,
             )
         })?;
+        let mut child = ManagedChild::new(child);
 
         let started = Instant::now();
         loop {
@@ -93,7 +94,7 @@ impl FragpipeMcp {
             }
 
             if started.elapsed() >= Duration::from_secs(timeout_secs) {
-                terminate_process(&mut child);
+                child.terminate();
                 let output = child.wait_with_output().map_err(|error| {
                     ErrorData::internal_error(
                         format!("failed to collect timed-out fragpipe output: {error}"),
@@ -173,6 +174,52 @@ impl FragpipeMcp {
             args,
             timeout.saturating_mul(max_runs as u64).saturating_add(120),
         )
+    }
+}
+
+struct ManagedChild {
+    child: Option<Child>,
+    pgid: u32,
+}
+
+impl ManagedChild {
+    fn new(child: Child) -> Self {
+        let pgid = child.id();
+        Self {
+            child: Some(child),
+            pgid,
+        }
+    }
+
+    fn try_wait(&mut self) -> std::io::Result<Option<ExitStatus>> {
+        self.child
+            .as_mut()
+            .expect("managed child missing before wait")
+            .try_wait()
+    }
+
+    fn wait_with_output(mut self) -> std::io::Result<Output> {
+        self.child
+            .take()
+            .expect("managed child missing before output collection")
+            .wait_with_output()
+    }
+
+    fn terminate(&mut self) {
+        terminate_process_group(self.pgid);
+    }
+}
+
+impl Drop for ManagedChild {
+    fn drop(&mut self) {
+        if let Some(mut child) = self.child.take()
+            && child.try_wait().ok().flatten().is_none()
+        {
+            #[cfg(not(unix))]
+            let _ = child.kill();
+            self.terminate();
+            let _ = child.wait();
+        }
     }
 }
 
@@ -321,10 +368,10 @@ fn command_header(ctx: &CommandContext, args: &[String]) -> String {
     )
 }
 
-fn terminate_process(child: &mut std::process::Child) {
+fn terminate_process_group(pgid: u32) {
     #[cfg(unix)]
     {
-        let pid = child.id().to_string();
+        let pid = pgid.to_string();
         let _ = Command::new("kill")
             .args(["-TERM", &format!("-{pid}")])
             .status();
@@ -335,7 +382,7 @@ fn terminate_process(child: &mut std::process::Child) {
     }
     #[cfg(not(unix))]
     {
-        let _ = child.kill();
+        let _ = pgid;
     }
 }
 
