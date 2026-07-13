@@ -4,6 +4,8 @@ description: Run native WebRTC, Android WebRTC, and Android UI fragpipe cells as
 user-invocable: true
 ---
 
+**Cross-repository work:** As soon as work is known to span more than one Git repository, invoke `$graphify` before further discovery, planning, or edits. Query a relevant existing graph first; build or update a merged graph if none exists, it is stale, or it does not cover every repository in scope. Reuse a current graph already produced for the same repository set.
+
 # Fragpipe Cross-Platform 1v1 Fix Loop
 
 Use the `fragpipe` MCP server's `repeat_cross_platform_1v1` tool.
