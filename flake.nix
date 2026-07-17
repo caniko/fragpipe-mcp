@@ -7,7 +7,7 @@
     nixpkgs.follows = "rs-harbor/nixpkgs";
     rust-overlay.follows = "rs-harbor/rust-overlay";
     crane.follows = "rs-harbor/crane";
-    flake-utils.follows = "rs-harbor/flake-utils";
+    flake-utils.url = "github:numtide/flake-utils";
 
     fragpipe = {
       url = "git+ssh://git@codeberg.org/caniko/fragpipe.git";
@@ -41,10 +41,20 @@
         strictDeps = true;
       };
       cargoArtifacts = craneLib.buildDepsOnly commonArgs;
-      rawPackage = craneLib.buildPackage (commonArgs
-        // {
-          inherit cargoArtifacts;
-        });
+      buildCache = rs-harbor.lib.mkBuildCachePolicy {
+        inherit pkgs;
+        buildPackageSet = pkgs.buildPackages;
+        sccachePackage = pkgs.buildPackages.sccache;
+        cacheRoot = null;
+        namespaceScope = "canix-rust";
+        namespaceGeneration = 5;
+      };
+      rawPackage = buildCache.withRustCache {
+        package = craneLib.buildPackage (commonArgs
+          // {
+            inherit cargoArtifacts;
+          });
+      };
       package = pkgs.writeShellApplication {
         name = "fragpipe-mcp";
         runtimeInputs = [fragpipe.packages.${system}.default];

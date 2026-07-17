@@ -1,7 +1,6 @@
 ---
 name: fix-loop-cross-platform-1v1
 description: Run native WebRTC, Android WebRTC, and Android UI fragpipe cells as a cross-platform smoke matrix.
-user-invocable: true
 ---
 
 **Cross-repository work:** If scope spans repositories, invoke `$graphify` before discovery, planning, or edits. Query an existing graph; build/update a merged graph when missing, stale, or incomplete. Reuse a current graph for the same repository set.
